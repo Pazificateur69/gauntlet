@@ -1,0 +1,62 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: runner
+  namespace: gauntlet-runners
+  labels: { app: runner }
+spec:
+  # Horizontally-scaled — each replica is one Celery worker pod that talks
+  # to the broker. Scale via HPA on queue depth in real deployments.
+  replicas: 4
+  selector: { matchLabels: { app: runner } }
+  template:
+    metadata:
+      labels: { app: runner }
+    spec:
+      # NOTE: the worker needs access to a docker socket to spawn sandbox
+      # containers. In production we run a dedicated DinD pool with its own
+      # NetworkPolicy + node taint instead of mounting the host socket.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+      containers:
+        - name: runner
+          image: ghcr.io/pazificateur69/gauntlet-runner:latest
+          envFrom:
+            - configMapRef: { name: gauntlet-config }
+            - secretRef:    { name: gauntlet-secrets }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: "500m", memory: "512Mi" }
+            limits:   { cpu: "2",    memory: "2Gi" }
+          volumeMounts:
+            - { name: docker-sock, mountPath: /var/run/docker.sock }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: docker-sock
+          hostPath:
+            path: /var/run/docker.sock
+            type: Socket
+        - name: tmp
+          emptyDir: { medium: Memory, sizeLimit: 128Mi }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: runner-hpa
+  namespace: gauntlet-runners
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: runner
+  minReplicas: 2
+  maxReplicas: 50
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 70 }

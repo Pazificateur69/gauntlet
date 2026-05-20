@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gauntlet
+  labels:
+    name: gauntlet
+    # Enforce the Kubernetes "restricted" Pod Security Standard.
+    # Any pod that doesn't comply with the restricted PSS is rejected at admit.
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gauntlet-runners
+  labels:
+    name: gauntlet-runners
+    # Runners get the "baseline" PSS because they need to talk to a docker
+    # socket sidecar; the restricted profile would forbid hostPath etc.
+    # The privilege gap is covered by NetworkPolicy + per-pod SecurityContext.
+    pod-security.kubernetes.io/enforce: baseline

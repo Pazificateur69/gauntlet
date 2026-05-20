@@ -1,0 +1,179 @@
+{
+  "_comment": "Gauntlet sandbox seccomp profile. Default action SCMP_ACT_ERRNO (EPERM) for everything not in the allow-list. Tuned for CPython 3.11 / Node 20 / static C++ binaries — wide enough to run the standard library, narrow enough that the entire 'namespace / key-management / BPF / kexec / module' surface is gone. Update sandbox/seccomp/README.md when adding a syscall.",
+  "defaultAction": "SCMP_ACT_ERRNO",
+  "defaultErrnoRet": 1,
+  "architectures": [
+    "SCMP_ARCH_X86_64",
+    "SCMP_ARCH_X86",
+    "SCMP_ARCH_X32",
+    "SCMP_ARCH_AARCH64"
+  ],
+  "syscalls": [
+    {
+      "_comment": "Core I/O and process lifecycle.",
+      "names": [
+        "read", "write", "readv", "writev", "pread64", "pwrite64",
+        "open", "openat", "openat2", "close", "close_range",
+        "stat", "fstat", "lstat", "newfstatat", "statx",
+        "lseek", "_llseek",
+        "access", "faccessat", "faccessat2",
+        "dup", "dup2", "dup3",
+        "pipe", "pipe2",
+        "select", "pselect6", "poll", "ppoll",
+        "fcntl", "fcntl64",
+        "ioctl",
+        "getdents", "getdents64",
+        "readlink", "readlinkat",
+        "getcwd",
+        "chdir", "fchdir",
+        "umask",
+        "fsync", "fdatasync"
+      ],
+      "action": "SCMP_ACT_ALLOW"
+    },
+    {
+      "_comment": "Memory management.",
+      "names": [
+        "brk", "mmap", "mmap2", "mprotect", "munmap", "mremap", "madvise",
+        "mlock", "munlock", "mlockall", "munlockall",
+        "msync"
+      ],
+      "action": "SCMP_ACT_ALLOW"
+    },
+    {
+      "_comment": "Threading and synchronization. clone/clone3 are restricted further by argument filters below.",
+      "names": [
+        "futex", "futex_waitv",
+        "sched_yield",
+        "set_robust_list", "get_robust_list",
+        "set_tid_address",
+        "gettid", "getpid", "getppid",
+        "rt_sigaction", "rt_sigprocmask", "rt_sigreturn", "rt_sigpending",
+        "rt_sigtimedwait", "rt_sigsuspend", "rt_sigqueueinfo", "rt_tgsigqueueinfo",
+        "sigaltstack",
+        "tgkill", "tkill",
+        "nanosleep", "clock_nanosleep",
+        "exit", "exit_group",
+        "wait4", "waitid"
+      ],
+      "action": "SCMP_ACT_ALLOW"
+    },
+    {
+      "_comment": "Time.",
+      "names": [
+        "clock_getres", "clock_gettime", "clock_gettime64",
+        "gettimeofday", "time",
+        "times"
+      ],
+      "action": "SCMP_ACT_ALLOW"
+    },
+    {
+      "_comment": "Process info / identity. Read-only — we don't allow setuid/setgid family.",
+      "names": [
+        "getuid", "geteuid", "getgid", "getegid", "getgroups",
+        "getresuid", "getresgid", "getsid", "getpgid", "getpgrp",
+        "uname",
+        "arch_prctl",
+        "prctl",
+        "getrandom",
+        "getrlimit", "prlimit64",
+        "getrusage",
+        "sysinfo",
+        "capget"
+      ],
+      "action": "SCMP_ACT_ALLOW"
+    },
+    {
+      "_comment": "execve is needed to exec the interpreter exactly once. The shell/interpreter then runs without further execs in the steady state — this is fine for a sandbox.",
+      "names": ["execve", "execveat"],
+      "action": "SCMP_ACT_ALLOW"
+    },
+    {
+      "_comment": "epoll / eventfd / signalfd — needed by libuv (Node), asyncio (Python).",
+      "names": [
+        "epoll_create", "epoll_create1",
+        "epoll_ctl", "epoll_wait", "epoll_pwait", "epoll_pwait2",
+        "eventfd", "eventfd2",
+        "signalfd", "signalfd4",
+        "timerfd_create", "timerfd_settime", "timerfd_gettime"
+      ],
+      "action": "SCMP_ACT_ALLOW"
+    },
+    {
+      "_comment": "fork/clone for threading. We explicitly do NOT block these (the interpreter needs them), but cgroups pids-limit + the namespace flag filter below covers the abuse cases.",
+      "names": ["fork", "vfork"],
+      "action": "SCMP_ACT_ALLOW"
+    },
+    {
+      "_comment": "clone: allow only for thread creation. Refuse if any namespace flag is set — that defeats unshare-based escape attempts (e.g. CVE-2022-0185 vector).",
+      "names": ["clone"],
+      "action": "SCMP_ACT_ALLOW",
+      "args": [
+        {
+          "index": 0,
+          "value": 2114060288,
+          "valueTwo": 0,
+          "op": "SCMP_CMP_MASKED_EQ"
+        }
+      ],
+      "_comment_args": "Mask 0x7E020000 covers all CLONE_NEW* namespace flags + CLONE_NEWUSER. Allow only when none are set."
+    },
+    {
+      "_comment": "clone3 is rejected entirely. Its argument struct varies and older seccomp filters can be bypassed via clone3. Use clone if you need to spawn.",
+      "names": ["clone3"],
+      "action": "SCMP_ACT_ERRNO",
+      "errnoRet": 38
+    },
+    {
+      "_comment": "Hardening: explicit deny of the syscalls used by container escapes / kernel-CVE chains. Belt to the suspenders of the allow-list default.",
+      "names": [
+        "unshare",
+        "setns",
+        "pivot_root",
+        "mount", "umount", "umount2",
+        "swapon", "swapoff",
+        "kexec_load", "kexec_file_load",
+        "init_module", "finit_module", "delete_module",
+        "create_module", "query_module", "get_kernel_syms",
+        "iopl", "ioperm",
+        "syslog",
+        "ptrace", "process_vm_readv", "process_vm_writev",
+        "perf_event_open",
+        "bpf",
+        "keyctl", "add_key", "request_key",
+        "userfaultfd",
+        "open_by_handle_at", "name_to_handle_at",
+        "lookup_dcookie",
+        "fanotify_init", "fanotify_mark",
+        "quotactl",
+        "reboot",
+        "vmsplice",
+        "io_uring_setup", "io_uring_enter", "io_uring_register",
+        "mbind", "migrate_pages", "move_pages", "set_mempolicy", "get_mempolicy",
+        "nfsservctl",
+        "personality",
+        "stime", "settimeofday", "adjtimex", "clock_settime", "clock_adjtime",
+        "tuxcall",
+        "vhangup",
+        "uselib",
+        "acct"
+      ],
+      "action": "SCMP_ACT_ERRNO",
+      "errnoRet": 1
+    },
+    {
+      "_comment": "Network: hard deny. The container is started with --network none, but a defense-in-depth seccomp deny means even if a future feature attaches a network, the syscall layer still refuses.",
+      "names": [
+        "socket", "socketpair",
+        "bind", "listen", "accept", "accept4",
+        "connect",
+        "sendto", "recvfrom", "sendmsg", "recvmsg", "sendmmsg", "recvmmsg",
+        "shutdown",
+        "getsockname", "getpeername",
+        "getsockopt", "setsockopt"
+      ],
+      "action": "SCMP_ACT_ERRNO",
+      "errnoRet": 1
+    }
+  ]
+}

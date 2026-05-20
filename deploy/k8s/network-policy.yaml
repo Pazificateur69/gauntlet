@@ -1,0 +1,49 @@
+# Defense in depth — even if a runner is compromised, the NetworkPolicy here
+# limits its outbound traffic to only the platform's own data plane.
+
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: runner-egress-restrict
+  namespace: gauntlet-runners
+spec:
+  podSelector:
+    matchLabels:
+      app: runner
+  policyTypes:
+    - Egress
+    - Ingress
+  egress:
+    # Allow DNS so kube-dns lookups still work for our own services.
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+      ports:
+        - protocol: UDP
+          port: 53
+    # Postgres, Redis, Kafka — by label, by port.
+    - to:
+        - namespaceSelector: { matchLabels: { name: gauntlet } }
+          podSelector: { matchLabels: { app: postgres } }
+      ports: [ { protocol: TCP, port: 5432 } ]
+    - to:
+        - namespaceSelector: { matchLabels: { name: gauntlet } }
+          podSelector: { matchLabels: { app: redis } }
+      ports: [ { protocol: TCP, port: 6379 } ]
+    - to:
+        - namespaceSelector: { matchLabels: { name: gauntlet } }
+          podSelector: { matchLabels: { app: kafka } }
+      ports: [ { protocol: TCP, port: 9092 } ]
+  # Runners receive no inbound traffic at all — they're worker pods, not
+  # serving pods. The Celery broker pull-model means they connect outbound.
+  ingress: []
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: deny-all-default
+  namespace: gauntlet-runners
+spec:
+  podSelector: {}
+  policyTypes: [Egress, Ingress]
+  # Empty rules under `policyTypes: [Egress]` mean "deny all egress" by default.
+  # The runner-egress-restrict above adds back exactly what's needed.

@@ -1,0 +1,44 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ws-gateway
+  namespace: gauntlet
+  labels: { app: ws-gateway }
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: ws-gateway } }
+  template:
+    metadata:
+      labels: { app: ws-gateway }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: ws-gateway
+          image: ghcr.io/pazificateur69/gauntlet-ws-gateway:latest
+          ports: [ { containerPort: 8001 } ]
+          envFrom:
+            - configMapRef: { name: gauntlet-config }
+            - secretRef:    { name: gauntlet-secrets }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: "100m", memory: "256Mi" }
+            limits:   { cpu: "500m", memory: "512Mi" }
+          readinessProbe:
+            httpGet: { path: /healthz, port: 8001 }
+            initialDelaySeconds: 5
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ws-gateway
+  namespace: gauntlet
+spec:
+  selector: { app: ws-gateway }
+  ports: [ { port: 80, targetPort: 8001 } ]

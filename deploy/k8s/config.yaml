@@ -1,0 +1,52 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gauntlet-config
+  namespace: gauntlet
+data:
+  POSTGRES_HOST: postgres.gauntlet.svc.cluster.local
+  POSTGRES_PORT: "5432"
+  POSTGRES_DB: gauntlet
+  POSTGRES_USER: gauntlet
+  REDIS_URL: redis://redis.gauntlet.svc.cluster.local:6379/2
+  CELERY_BROKER_URL: redis://redis.gauntlet.svc.cluster.local:6379/0
+  CELERY_RESULT_BACKEND: redis://redis.gauntlet.svc.cluster.local:6379/1
+  KAFKA_BOOTSTRAP_SERVERS: kafka.gauntlet.svc.cluster.local:9092
+  DJANGO_DEBUG: "0"
+  DJANGO_ALLOWED_HOSTS: "*"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gauntlet-config
+  namespace: gauntlet-runners
+data:
+  POSTGRES_HOST: postgres.gauntlet.svc.cluster.local
+  POSTGRES_PORT: "5432"
+  POSTGRES_DB: gauntlet
+  POSTGRES_USER: gauntlet
+  CELERY_BROKER_URL: redis://redis.gauntlet.svc.cluster.local:6379/0
+  KAFKA_BOOTSTRAP_SERVERS: kafka.gauntlet.svc.cluster.local:9092
+  GAUNTLET_SANDBOX_RUNTIME: "runsc"  # enable gVisor in the runner namespace
+---
+# Replace with your real secrets manager (sealed-secrets / external-secrets).
+# This stub is only here so kubectl apply -k works on a fresh cluster.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: gauntlet-secrets
+  namespace: gauntlet
+type: Opaque
+stringData:
+  DJANGO_SECRET_KEY: change-me
+  POSTGRES_PASSWORD: gauntlet
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: gauntlet-secrets
+  namespace: gauntlet-runners
+type: Opaque
+stringData:
+  DJANGO_SECRET_KEY: change-me
+  POSTGRES_PASSWORD: gauntlet

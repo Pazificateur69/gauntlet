@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  api:
+    name: api · ruff + mypy + pytest
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: gauntlet
+          POSTGRES_USER: gauntlet
+          POSTGRES_PASSWORD: gauntlet
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd="pg_isready -U gauntlet"
+          --health-interval=5s
+          --health-retries=10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip }
+      - name: Install deps
+        working-directory: services/api
+        run: |
+          python -m pip install -U pip
+          pip install -r requirements.txt
+          pip install pytest pytest-django ruff mypy
+      - name: Lint
+        working-directory: services/api
+        run: ruff check .
+      - name: Typecheck
+        working-directory: services/api
+        run: mypy --ignore-missing-imports --explicit-package-bases .
+        continue-on-error: true
+      - name: Migrate & test
+        working-directory: services/api
+        env:
+          POSTGRES_HOST: localhost
+          POSTGRES_DB: gauntlet
+          POSTGRES_USER: gauntlet
+          POSTGRES_PASSWORD: gauntlet
+          REDIS_URL: redis://localhost:6379/2
+          DJANGO_SECRET_KEY: ci-secret
+        run: |
+          python manage.py migrate --noinput
+          pytest -x
+
+  runner:
+    name: runner · ruff + mypy + sandbox tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip }
+      - name: Install deps
+        working-directory: services/runner
+        run: |
+          python -m pip install -U pip
+          pip install -r requirements.txt
+          pip install pytest ruff mypy
+      - name: Lint
+        working-directory: services/runner
+        run: ruff check .
+      - name: Typecheck
+        working-directory: services/runner
+        run: mypy --ignore-missing-imports --explicit-package-bases .
+        continue-on-error: true
+      - name: Build sandbox images
+        run: ./scripts/build-sandbox-images.sh
+      - name: Sandbox integration tests
+        working-directory: services/runner
+        run: |
+          # Make api_core importable for the runner tests
+          ln -sf ../../api/core ./api_core
+          pytest -x tests/
+
+  frontend:
+    name: frontend · build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "20", cache: npm, cache-dependency-path: frontend/package.json }
+      - working-directory: frontend
+        run: |
+          npm install
+          npm run build

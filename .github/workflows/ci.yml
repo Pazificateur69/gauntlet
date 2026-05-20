@@ -79,8 +79,9 @@ jobs:
       - name: Sandbox integration tests
         working-directory: services/runner
         run: |
-          # Make api_core importable for the runner tests
-          ln -sf ../../api/core ./api_core
+          # The runner shares the api's core models. Symlink instead of copy
+          # so a stale tree never silently masks the shared source of truth.
+          ln -sfn ../api/core core
           pytest -x tests/
 
   frontend:

@@ -33,9 +33,33 @@ logger = logging.getLogger(__name__)
 # Configuration
 # --------------------------------------------------------------------------- #
 
-SECCOMP_PROFILE_PATH: Final[Path] = (
-    Path(__file__).resolve().parents[3] / "sandbox" / "seccomp" / "default.json"
-)
+def _resolve_seccomp_path() -> Path:
+    """Locate `sandbox/seccomp/default.json` whether we're running from the
+    repo working copy (parents[3] / sandbox/...) or from inside the runner
+    Docker image (/app/sandbox/...). An explicit env override wins."""
+    override = os.environ.get("GAUNTLET_SECCOMP_PROFILE")
+    if override:
+        return Path(override)
+    here = Path(__file__).resolve()
+    candidates = [
+        # local dev: services/runner/runner/sandbox.py
+        here.parents[3] / "sandbox" / "seccomp" / "default.json"
+        if len(here.parents) > 3
+        else None,
+        # docker image: /app/runner/sandbox.py, sandbox copied to /app/sandbox
+        Path("/app/sandbox/seccomp/default.json"),
+        # legacy / fallback
+        Path("/sandbox/seccomp/default.json"),
+    ]
+    for c in candidates:
+        if c is not None and c.exists():
+            return c
+    # Return the canonical local-dev path so the warning in _load_seccomp_profile
+    # gives a meaningful hint.
+    return here.parents[3] / "sandbox" / "seccomp" / "default.json" if len(here.parents) > 3 else Path("/app/sandbox/seccomp/default.json")
+
+
+SECCOMP_PROFILE_PATH: Final[Path] = _resolve_seccomp_path()
 
 # Per-language image and entrypoint. Entrypoint reads source from /tmp/src and
 # stdin from /tmp/in (both seeded by us via docker cp), writes a json result.

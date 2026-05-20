@@ -1,0 +1,56 @@
+# Minimal single-broker KRaft Kafka for the gauntlet namespace.
+# For production: use Strimzi or Confluent operators with 3+ brokers,
+# proper auth (SASL), and TLS. This manifest is enough to keep parity with
+# docker-compose for cluster demos.
+
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: kafka
+  namespace: gauntlet
+  labels: { app: kafka }
+spec:
+  serviceName: kafka
+  replicas: 1
+  selector: { matchLabels: { app: kafka } }
+  template:
+    metadata:
+      labels: { app: kafka }
+    spec:
+      containers:
+        - name: kafka
+          image: bitnami/kafka:3.7
+          ports:
+            - { name: client, containerPort: 9092 }
+            - { name: ctrl,   containerPort: 9093 }
+          env:
+            - { name: KAFKA_CFG_NODE_ID,                       value: "0" }
+            - { name: KAFKA_CFG_PROCESS_ROLES,                 value: "controller,broker" }
+            - { name: KAFKA_CFG_LISTENERS,                     value: "PLAINTEXT://:9092,CONTROLLER://:9093" }
+            - { name: KAFKA_CFG_ADVERTISED_LISTENERS,          value: "PLAINTEXT://kafka.gauntlet.svc.cluster.local:9092" }
+            - { name: KAFKA_CFG_CONTROLLER_LISTENER_NAMES,     value: "CONTROLLER" }
+            - { name: KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP,value: "CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT" }
+            - { name: KAFKA_CFG_CONTROLLER_QUORUM_VOTERS,      value: "0@kafka-0.kafka.gauntlet.svc.cluster.local:9093" }
+            - { name: ALLOW_PLAINTEXT_LISTENER,                value: "yes" }
+          volumeMounts:
+            - { name: data, mountPath: /bitnami/kafka }
+          resources:
+            requests: { cpu: "200m", memory: "512Mi" }
+            limits:   { cpu: "1",    memory: "2Gi" }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: 10Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kafka
+  namespace: gauntlet
+spec:
+  clusterIP: None  # headless — StatefulSet pod DNS works (kafka-0.kafka...)
+  selector: { app: kafka }
+  ports:
+    - { name: client, port: 9092, targetPort: 9092 }
+    - { name: ctrl,   port: 9093, targetPort: 9093 }

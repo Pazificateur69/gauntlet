@@ -49,7 +49,7 @@ def test_submission_requires_auth(api, problem):
 
 
 @patch("core.views.events.publish")
-@patch("core.views.current_app.send_task")
+@patch("core.views.celery_app.send_task")
 def test_submission_dispatches_celery_task(send_task, _publish, api, user, problem):
     api.force_authenticate(user=user)
     resp = api.post(
@@ -66,7 +66,7 @@ def test_submission_dispatches_celery_task(send_task, _publish, api, user, probl
 
 
 @patch("core.views.events.publish")
-@patch("core.views.current_app.send_task")
+@patch("core.views.celery_app.send_task")
 def test_unsupported_language_is_rejected(_send_task, _publish, api, user, problem):
     api.force_authenticate(user=user)
     resp = api.post(
@@ -78,7 +78,7 @@ def test_unsupported_language_is_rejected(_send_task, _publish, api, user, probl
 
 
 @patch("core.views.events.publish")
-@patch("core.views.current_app.send_task")
+@patch("core.views.celery_app.send_task")
 def test_rate_limit_eventually_triggers(_send_task, _publish, api, user, problem):
     api.force_authenticate(user=user)
     payload = {"problem": problem.id, "language": "python", "source": "print(4)"}

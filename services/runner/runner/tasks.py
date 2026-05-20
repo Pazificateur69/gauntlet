@@ -6,7 +6,7 @@ import logging
 from celery import shared_task
 from django.db import transaction
 
-from api_core.models import Submission
+from core.models import Submission
 
 from .executor import judge
 

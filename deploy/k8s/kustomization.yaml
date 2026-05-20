@@ -1,0 +1,11 @@
+# kubectl apply -k deploy/k8s/
+resources:
+  - namespace.yaml
+  - config.yaml
+  - postgres.yaml
+  - redis.yaml
+  - kafka.yaml
+  - api-deployment.yaml
+  - ws-gateway-deployment.yaml
+  - runner-deployment.yaml
+  - network-policy.yaml

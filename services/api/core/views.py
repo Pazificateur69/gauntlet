@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from celery import current_app
 from django.conf import settings
+from gauntlet.celery_app import app as celery_app
 from django.db.models import Count, F, Min, Q
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
@@ -94,7 +94,7 @@ class SubmissionViewSet(viewsets.ModelViewSet):
         )
 
         # Fire-and-forget Celery dispatch. The runner picks it up.
-        current_app.send_task(
+        celery_app.send_task(
             "runner.execute_submission",
             kwargs={"submission_id": submission.id},
             queue="runner",

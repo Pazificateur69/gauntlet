@@ -12,8 +12,6 @@ DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
 ALLOWED_HOSTS = ["*"]
 
 INSTALLED_APPS = [
-    "django.contrib.contenttypes",
-    "django.contrib.auth",
     "channels",
 ]
 
@@ -22,7 +20,11 @@ MIDDLEWARE: list[str] = []
 ROOT_URLCONF = "ws_gateway.urls"
 ASGI_APPLICATION = "ws_gateway.asgi.application"
 
-DATABASES = {}
+# No DB required for the gateway. The `dummy` backend lets Django start
+# cleanly without an actual database connection.
+DATABASES = {
+    "default": {"ENGINE": "django.db.backends.dummy"},
+}
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 REDIS_URL = os.environ.get("REDIS_URL", "redis://redis:6379/3")

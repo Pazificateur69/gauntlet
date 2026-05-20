@@ -5,3 +5,6 @@ psycopg[binary]==3.2.1
 django==5.0.6
 kafka-python-ng==2.2.2
 python-dotenv==1.0.1
+pytest==8.2.2
+ruff==0.5.2
+mypy==1.10.1

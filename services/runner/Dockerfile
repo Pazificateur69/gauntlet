@@ -14,11 +14,11 @@ COPY requirements.txt /app/requirements.txt
 RUN pip install -r requirements.txt
 
 # IMPORTANT — the runner needs the same Django models (it writes verdicts to
-# the same Postgres). To keep one source of truth without coupling, we copy
-# in the api's `core` app from the build context. The compose file sets the
-# build context to repo root so this path resolves.
-COPY services/api/core /app/api_core
-COPY services/api/gauntlet /app/gauntlet_settings_pkg
+# the same Postgres as the api). To keep one source of truth without coupling
+# the services at the package level, we copy the api's `core` app into the
+# runner image under the same name. The compose file sets the build context
+# to repo root so these paths resolve.
+COPY services/api/core /app/core
 COPY services/runner/runner /app/runner
 COPY sandbox /app/sandbox
 

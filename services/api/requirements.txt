@@ -9,3 +9,7 @@ psycopg[binary]==3.2.1
 kafka-python-ng==2.2.2
 python-dotenv==1.0.1
 gunicorn==22.0.0
+pytest==8.2.2
+pytest-django==4.8.0
+ruff==0.5.2
+mypy==1.10.1

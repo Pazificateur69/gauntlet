@@ -8,7 +8,7 @@ from typing import Iterable
 
 from django.db import transaction
 
-from api_core.models import ExecutionLog, Submission, TestCase, Verdict
+from core.models import ExecutionLog, Submission, TestCase, Verdict
 
 from . import events
 from .sandbox import Sandbox, SandboxLimits, SandboxResult

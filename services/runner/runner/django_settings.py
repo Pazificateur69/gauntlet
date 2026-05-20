@@ -3,7 +3,9 @@
 We don't run an HTTP layer here, but the runner reuses the api's ORM models
 to write verdicts straight to Postgres. To do that we need Django configured.
 This is intentionally a *thin* settings file — no middleware, no DRF, just
-the DB and the `api_core` app.
+the DB and the `core` app (which is shared with the api service: the
+Dockerfile copies `services/api/core` into /app/core so both services see
+the same models).
 """
 from __future__ import annotations
 
@@ -13,18 +15,15 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# We copied api's `core/` directory into /app/api_core. Make it importable
-# under both names so model paths line up between api and runner code.
+# /app and /app/core both need to be importable.
 sys.path.insert(0, str(BASE_DIR))
 
 INSTALLED_APPS = [
     "django.contrib.auth",
     "django.contrib.contenttypes",
-    "api_core.apps.CoreConfig",
+    "core.apps.CoreConfig",
 ]
 
-# Override the app label so it matches what migrations created on the api
-# side. We do this by importing the config and patching at startup.
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",

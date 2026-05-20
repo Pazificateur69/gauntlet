@@ -22,4 +22,4 @@ USER app
 
 EXPOSE 8000
 
-CMD ["sh", "-c", "python manage.py migrate --noinput && gunicorn gauntlet.wsgi:application --bind 0.0.0.0:8000 --workers 3"]
+CMD ["sh", "-c", "python manage.py makemigrations core --noinput && python manage.py migrate --noinput && gunicorn gauntlet.wsgi:application --bind 0.0.0.0:8000 --workers 3"]
